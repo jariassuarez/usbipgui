@@ -1,0 +1,8 @@
+{% include "client/_remote_devices.html" %}
+
+<!-- Out-of-band swap to refresh the attached ports section after a successful attach -->
+<div id="attached-ports" hx-swap-oob="innerHTML">
+  {% with error=ports_error %}
+    {% include "client/_attached_ports.html" %}
+  {% endwith %}
+</div>

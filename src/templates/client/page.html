@@ -7,12 +7,6 @@
 
   <h2 class="text-xl font-semibold text-slate-100">Client Mode</h2>
 
-  {% if error %}
-  <div class="bg-red-900/40 border border-red-700 text-red-300 rounded-lg px-4 py-3 text-sm">
-    {{ error }}
-  </div>
-  {% endif %}
-
   <!-- VHCI module status -->
   <section class="bg-slate-800 border border-slate-700 rounded-lg p-5">
     <h3 class="font-medium text-slate-200 mb-4">VHCI Module</h3>
@@ -55,15 +49,10 @@
         Refresh
       </button>
     </div>
-    <div id="attached-ports"
-         hx-get="/client/ports"
-         hx-trigger="load"
-         hx-swap="innerHTML">
-      {% if attached is defined %}
+    <div id="attached-ports">
+      {% with error=ports_error %}
         {% include "client/_attached_ports.html" %}
-      {% else %}
-        <span class="text-slate-500 text-sm">Loading…</span>
-      {% endif %}
+      {% endwith %}
     </div>
   </section>
 

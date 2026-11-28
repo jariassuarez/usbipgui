@@ -7,24 +7,13 @@
 
   <h2 class="text-xl font-semibold text-slate-100">Server Mode</h2>
 
-  {% if error %}
-  <div class="bg-red-900/40 border border-red-700 text-red-300 rounded-lg px-4 py-3 text-sm">
-    {{ error }}
-  </div>
-  {% endif %}
-
-  <!-- Daemon status section; HTMX loads it immediately and after actions -->
+  <!-- Daemon status section -->
   <section class="bg-slate-800 border border-slate-700 rounded-lg p-5 space-y-4">
     <h3 class="font-medium text-slate-200">Service Status</h3>
-    <div id="daemon-status"
-         hx-get="/server/status"
-         hx-trigger="load"
-         hx-swap="innerHTML">
-      {% if status %}
+    <div id="daemon-status">
+      {% with error=status_error %}
         {% include "server/_daemon_status.html" %}
-      {% else %}
-        <span class="text-slate-500 text-sm">Loading…</span>
-      {% endif %}
+      {% endwith %}
     </div>
   </section>
 
@@ -39,15 +28,10 @@
         Refresh
       </button>
     </div>
-    <div id="device-list"
-         hx-get="/server/devices"
-         hx-trigger="load"
-         hx-swap="innerHTML">
-      {% if devices is defined %}
+    <div id="device-list">
+      {% with error=devices_error %}
         {% include "server/_device_list.html" %}
-      {% else %}
-        <span class="text-slate-500 text-sm">Loading…</span>
-      {% endif %}
+      {% endwith %}
     </div>
   </section>
 

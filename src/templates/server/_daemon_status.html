@@ -1,8 +1,5 @@
-{% if error %}
-<div class="bg-red-900/40 border border-red-700 text-red-300 rounded px-3 py-2 text-sm mb-3">
-  {{ error }}
-</div>
-{% endif %}
+{% from "_macros.html" import error_banner %}
+{{ error_banner(error) }}
 
 <div class="flex flex-wrap items-center gap-4">
 

@@ -10,14 +10,14 @@ from routers import client, pages, server
 
 logging.basicConfig(level=settings.log_level.upper())
 
-BASE_DIR = Path(__file__).parent
+BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="USBIP GUI", version="1.0.0")
 
 # Mount static files if directory exists
 static_dir = BASE_DIR / "static"
 if static_dir.exists():
-    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
 app.include_router(pages.router)
 app.include_router(server.router)

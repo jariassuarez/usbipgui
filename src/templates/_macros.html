@@ -1,0 +1,7 @@
+{% macro error_banner(error, extra_classes="mb-3") %}
+{% if error %}
+<div class="bg-red-900/40 border border-red-700 text-red-300 rounded px-3 py-2 text-sm {{ extra_classes }}">
+  {{ error }}
+</div>
+{% endif %}
+{% endmacro %}

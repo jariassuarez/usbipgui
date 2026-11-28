@@ -1,10 +1,7 @@
+{% from "_macros.html" import error_banner %}
 <div class="flex flex-wrap items-center gap-4">
 
-  {% if error %}
-  <div class="w-full bg-red-900/40 border border-red-700 text-red-300 rounded px-3 py-2 text-sm">
-    {{ error }}
-  </div>
-  {% endif %}
+  {{ error_banner(error, "w-full") }}
 
   <div class="flex items-center gap-2 text-sm">
     <span class="text-slate-400">vhci-hcd:</span>

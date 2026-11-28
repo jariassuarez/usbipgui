@@ -1,95 +1,87 @@
+from collections.abc import Awaitable
+
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse
 
 import services.server_service as svc
 from config import settings
+from models.server import DaemonStatus, LocalDevice
+from routers._helpers import try_usbip
+from templating import templates
 
 router = APIRouter(prefix="/server")
-templates = Jinja2Templates(directory="templates")
+
+
+def _render_daemon_status(
+    request: Request,
+    status: DaemonStatus | None,
+    error: str | None,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="server/_daemon_status.html",
+        context={"status": status, "error": error},
+    )
+
+
+def _render_device_list(
+    request: Request,
+    devices: list[LocalDevice],
+    error: str | None,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="server/_device_list.html",
+        context={"devices": devices, "error": error},
+    )
+
+
+async def _mutate_daemon_and_render(
+    request: Request,
+    action: Awaitable[DaemonStatus],
+) -> HTMLResponse:
+    status, error = await try_usbip(action, None)
+    if error is not None:
+        status, _ = await try_usbip(svc.get_status(), None)
+    return _render_daemon_status(request, status, error)
+
+
+async def _mutate_device_and_render(
+    request: Request,
+    action: Awaitable[None],
+) -> HTMLResponse:
+    _, error = await try_usbip(action, None)
+    devices, list_error = await try_usbip(svc.list_devices(), [])
+    return _render_device_list(request, devices, error or list_error)
 
 
 @router.get("/status", response_class=HTMLResponse)
-async def get_status(request: Request):
-    try:
-        status = await svc.get_status()
-        error = None
-    except Exception as exc:
-        status = None
-        error = str(exc)
-    return templates.TemplateResponse(
-        "server/_daemon_status.html",
-        {"request": request, "status": status, "error": error},
-    )
+async def get_status(request: Request) -> HTMLResponse:
+    status, error = await try_usbip(svc.get_status(), None)
+    return _render_daemon_status(request, status, error)
 
 
-@router.post("/daemon/start")
-async def start_daemon(request: Request):
-    try:
-        await svc.start(usbip_port=settings.usbip_port)
-    except Exception:
-        pass
-    return RedirectResponse(url="/server/status", status_code=303)
+@router.post("/daemon/start", response_class=HTMLResponse)
+async def start_daemon(request: Request) -> HTMLResponse:
+    return await _mutate_daemon_and_render(request, svc.start(usbip_port=settings.usbip_port))
 
 
-@router.post("/daemon/stop")
-async def stop_daemon(request: Request):
-    try:
-        await svc.stop()
-    except Exception:
-        pass
-    return RedirectResponse(url="/server/status", status_code=303)
+@router.post("/daemon/stop", response_class=HTMLResponse)
+async def stop_daemon(request: Request) -> HTMLResponse:
+    return await _mutate_daemon_and_render(request, svc.stop())
 
 
 @router.get("/devices", response_class=HTMLResponse)
-async def list_devices(request: Request):
-    try:
-        devices = await svc.list_devices()
-        error = None
-    except Exception as exc:
-        devices = []
-        error = str(exc)
-    return templates.TemplateResponse(
-        "server/_device_list.html",
-        {"request": request, "devices": devices, "error": error},
-    )
+async def list_devices(request: Request) -> HTMLResponse:
+    devices, error = await try_usbip(svc.list_devices(), [])
+    return _render_device_list(request, devices, error)
 
 
-@router.post("/devices/{busid:path}/bind", response_class=HTMLResponse)
-async def bind_device(busid: str, request: Request):
-    error = None
-    try:
-        await svc.bind(busid)
-    except Exception as exc:
-        error = str(exc)
-
-    try:
-        devices = await svc.list_devices()
-    except Exception as exc:
-        devices = []
-        error = error or str(exc)
-
-    return templates.TemplateResponse(
-        "server/_device_list.html",
-        {"request": request, "devices": devices, "error": error},
-    )
+@router.post("/devices/{busid}/bind", response_class=HTMLResponse)
+async def bind_device(busid: str, request: Request) -> HTMLResponse:
+    return await _mutate_device_and_render(request, svc.bind(busid))
 
 
-@router.post("/devices/{busid:path}/unbind", response_class=HTMLResponse)
-async def unbind_device(busid: str, request: Request):
-    error = None
-    try:
-        await svc.unbind(busid)
-    except Exception as exc:
-        error = str(exc)
-
-    try:
-        devices = await svc.list_devices()
-    except Exception as exc:
-        devices = []
-        error = error or str(exc)
-
-    return templates.TemplateResponse(
-        "server/_device_list.html",
-        {"request": request, "devices": devices, "error": error},
-    )
+@router.post("/devices/{busid}/unbind", response_class=HTMLResponse)
+async def unbind_device(busid: str, request: Request) -> HTMLResponse:
+    return await _mutate_device_and_render(request, svc.unbind(busid))

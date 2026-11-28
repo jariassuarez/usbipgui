@@ -1,39 +1,34 @@
+import asyncio
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 
 import services.client_service as svc
+from errors import CommandTimeoutError, UsbipError
+from routers._helpers import try_usbip
+from templating import templates
+from validators import ValidationError
 
 router = APIRouter(prefix="/client")
-templates = Jinja2Templates(directory="templates")
 
 
 @router.post("/module/load", response_class=HTMLResponse)
-async def load_module(request: Request):
-    try:
-        await svc.load_module()
-        module_loaded = True
-        error = None
-    except Exception as exc:
-        module_loaded = False
-        error = str(exc)
+async def load_module(request: Request) -> HTMLResponse:
+    _, error = await try_usbip(svc.load_module(), None)
     return templates.TemplateResponse(
-        "client/_vhci_status.html",
-        {"request": request, "module_loaded": module_loaded, "error": error},
+        request=request,
+        name="client/_vhci_status.html",
+        context={"module_loaded": svc.is_module_loaded(), "error": error},
     )
 
 
 @router.get("/list", response_class=HTMLResponse)
-async def list_remote(request: Request, host: str):
-    try:
-        devices = await svc.list_remote(host)
-        error = None
-    except Exception as exc:
-        devices = []
-        error = str(exc)
+async def list_remote(request: Request, host: str) -> HTMLResponse:
+    devices, error = await try_usbip(svc.list_remote(host), [])
     return templates.TemplateResponse(
-        "client/_remote_devices.html",
-        {"request": request, "host": host, "devices": devices, "error": error},
+        request=request,
+        name="client/_remote_devices.html",
+        context={"host": host, "devices": devices, "error": error},
     )
 
 
@@ -42,68 +37,56 @@ async def attach(
     request: Request,
     host: str = Form(...),
     busid: str = Form(...),
-):
-    error = None
+) -> HTMLResponse:
     try:
         await svc.attach(host, busid)
-    except Exception as exc:
-        error = str(exc)
+    except (ValidationError, CommandTimeoutError) as exc:
+        return templates.TemplateResponse(
+            request=request,
+            name="client/_remote_devices.html",
+            context={"host": host, "devices": [], "error": str(exc)},
+        )
+    except UsbipError as exc:
+        devices, _ = await try_usbip(svc.list_remote(host), [])
+        return templates.TemplateResponse(
+            request=request,
+            name="client/_remote_devices.html",
+            context={"host": host, "devices": devices, "error": str(exc)},
+        )
 
-    # Refresh remote device list after attach; device may no longer be listed
-    # (it was just claimed), so don't treat an empty/failed refresh as an error
-    try:
-        devices = await svc.list_remote(host)
-    except Exception:
-        devices = []
-
-    # Refresh attached ports for OOB swap
-    try:
-        attached = await svc.list_attached()
-    except Exception:
-        attached = []
-
+    (devices, remote_error), (attached, ports_error) = await asyncio.gather(
+        try_usbip(svc.list_remote(host), []),
+        try_usbip(svc.list_attached(), []),
+    )
     return templates.TemplateResponse(
-        "client/_remote_devices.html",
-        {
-            "request": request,
+        request=request,
+        name="client/_attach_result.html",
+        context={
             "host": host,
             "devices": devices,
             "attached": attached,
-            "error": error,
-            "oob_refresh_ports": True,
+            "error": remote_error,
+            "ports_error": ports_error,
         },
     )
 
 
 @router.post("/detach", response_class=HTMLResponse)
-async def detach(request: Request, port: int = Form(...)):
-    error = None
-    try:
-        await svc.detach(port)
-    except Exception as exc:
-        error = str(exc)
-
-    try:
-        attached = await svc.list_attached()
-    except Exception as exc:
-        attached = []
-        error = error or str(exc)
-
+async def detach(request: Request, port: int = Form(...)) -> HTMLResponse:
+    _, error = await try_usbip(svc.detach(port), None)
+    attached, list_error = await try_usbip(svc.list_attached(), [])
     return templates.TemplateResponse(
-        "client/_attached_ports.html",
-        {"request": request, "attached": attached, "error": error},
+        request=request,
+        name="client/_attached_ports.html",
+        context={"attached": attached, "error": error or list_error},
     )
 
 
 @router.get("/ports", response_class=HTMLResponse)
-async def list_ports(request: Request):
-    try:
-        attached = await svc.list_attached()
-        error = None
-    except Exception as exc:
-        attached = []
-        error = str(exc)
+async def list_ports(request: Request) -> HTMLResponse:
+    attached, error = await try_usbip(svc.list_attached(), [])
     return templates.TemplateResponse(
-        "client/_attached_ports.html",
-        {"request": request, "attached": attached, "error": error},
+        request=request,
+        name="client/_attached_ports.html",
+        context={"attached": attached, "error": error},
     )

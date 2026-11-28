@@ -1,15 +1,5 @@
-{% if error %}
-<div class="bg-red-900/40 border border-red-700 text-red-300 rounded px-3 py-2 text-sm mb-3">
-  {{ error }}
-</div>
-{% endif %}
-
-{% if oob_refresh_ports and attached is defined %}
-<!-- Out-of-band swap to refresh the attached ports section after an attach action -->
-<div id="attached-ports" hx-swap-oob="innerHTML">
-  {% include "client/_attached_ports.html" %}
-</div>
-{% endif %}
+{% from "_macros.html" import error_banner %}
+{{ error_banner(error) }}
 
 {% if not devices %}
 <p class="text-slate-500 text-sm">

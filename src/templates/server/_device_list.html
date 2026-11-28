@@ -1,8 +1,5 @@
-{% if error %}
-<div class="bg-red-900/40 border border-red-700 text-red-300 rounded px-3 py-2 text-sm mb-3">
-  {{ error }}
-</div>
-{% endif %}
+{% from "_macros.html" import error_banner %}
+{{ error_banner(error) }}
 
 {% if not devices %}
 <p class="text-slate-500 text-sm">
@@ -22,7 +19,7 @@
     </thead>
     <tbody class="divide-y divide-slate-700/50">
       {% for device in devices %}
-      <tr id="device-row-{{ device.busid_safe }}" class="hover:bg-slate-700/30 transition-colors">
+      <tr id="device-row-{{ device.busid | replace('.', '-') }}" class="hover:bg-slate-700/30 transition-colors">
         <td class="py-2.5 pr-4 font-mono text-blue-300">{{ device.busid }}</td>
         <td class="py-2.5 pr-4 text-slate-300">
           <span class="text-slate-200">{{ device.vendor_name }}</span>
