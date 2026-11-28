@@ -6,6 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/src"
 exec uvicorn main:app \
   --host "${USBIPGUI_HOST:-0.0.0.0}" \
-  --port "${USBIPGUI_PORT:-8000}" \
+  --port "${USBIPGUI_PORT:-8080}" \
   --log-level "${USBIPGUI_LOG_LEVEL:-info}" \
   "$@"

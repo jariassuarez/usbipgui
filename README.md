@@ -574,6 +574,7 @@ The application runs on `http://0.0.0.0:8080` by default. All endpoints return H
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/` | Dashboard / home page |
+| `GET` | `/health` | JSON liveness probe (`{"status": "ok"}`) |
 | `GET` | `/server` | Server management page |
 | `GET` | `/client` | Client management page |
 

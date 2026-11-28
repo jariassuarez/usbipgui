@@ -122,8 +122,9 @@ chown -R $SERVICE_USER:$SERVICE_GROUP "$INSTALL_DIR"
 chmod 755 "$INSTALL_DIR"
 chmod 755 "$APP_DIR"
 
-# Make sure venv is accessible
+# Make sure venv and launcher are accessible
 chmod -R 755 "$PYTHON_VENV/bin"
+chmod 755 "$INSTALL_DIR/run.sh"
 
 # Create state directory
 STATE_DIR="/var/lib/$SERVICE_USER"
@@ -145,12 +146,10 @@ echo
 echo -e "${YELLOW}Step 6: Configuring sudoers for USBIP commands...${NC}"
 
 SUDOERS_FILE="/etc/sudoers.d/90-$SERVICE_NAME"
+SUDOERS_TMP="$(mktemp)"
 
-if [[ -f "$SUDOERS_FILE" ]]; then
-    echo "  ✓ Sudoers file already exists"
-else
-    cat > "$SUDOERS_FILE" << 'SUDOERS_EOF'
-# Allow usbipgui service user to run USBIP commands without password
+cat > "$SUDOERS_TMP" << 'SUDOERS_EOF'
+# Allow usbipgui service user to run only the required USBIP commands without password
 Defaults:usbipgui !authenticate, !requiretty, !use_pty
 usbipgui ALL=(ALL) NOPASSWD: /usr/bin/usbip
 usbipgui ALL=(ALL) NOPASSWD: /usr/bin/usbipd
@@ -158,20 +157,21 @@ usbipgui ALL=(ALL) NOPASSWD: /usr/sbin/usbip
 usbipgui ALL=(ALL) NOPASSWD: /usr/sbin/usbipd
 usbipgui ALL=(ALL) NOPASSWD: /usr/lib/linux-tools/*/usbip
 usbipgui ALL=(ALL) NOPASSWD: /usr/lib/linux-tools/*/usbipd
-usbipgui ALL=(ALL) NOPASSWD: /sbin/modprobe
-usbipgui ALL=(ALL) NOPASSWD: /bin/lsmod
-usbipgui ALL=(ALL) NOPASSWD: /usr/bin/pgrep
-usbipgui ALL=(ALL) NOPASSWD: /usr/bin/pkill
+usbipgui ALL=(ALL) NOPASSWD: /sbin/modprobe usbip_host
+usbipgui ALL=(ALL) NOPASSWD: /sbin/modprobe vhci-hcd
+usbipgui ALL=(ALL) NOPASSWD: /usr/sbin/modprobe usbip_host
+usbipgui ALL=(ALL) NOPASSWD: /usr/sbin/modprobe vhci-hcd
+usbipgui ALL=(ALL) NOPASSWD: /usr/bin/pkill -x usbipd
 SUDOERS_EOF
-    chmod 440 "$SUDOERS_FILE"
-    # Verify sudoers syntax
-    if visudo -c -f "$SUDOERS_FILE" > /dev/null 2>&1; then
-        echo "  ✓ Sudoers file created and verified"
-    else
-        echo -e "${RED}Error: Invalid sudoers configuration${NC}"
-        rm "$SUDOERS_FILE"
-        exit 1
-    fi
+chmod 440 "$SUDOERS_TMP"
+# Verify sudoers syntax before replacing the active file
+if visudo -c -f "$SUDOERS_TMP" > /dev/null 2>&1; then
+    mv "$SUDOERS_TMP" "$SUDOERS_FILE"
+    echo "  ✓ Sudoers file installed and verified"
+else
+    echo -e "${RED}Error: Invalid sudoers configuration${NC}"
+    rm -f "$SUDOERS_TMP"
+    exit 1
 fi
 
 echo
@@ -191,12 +191,13 @@ After=network.target
 Type=simple
 User=$SERVICE_USER
 Group=$SERVICE_GROUP
-WorkingDirectory=$APP_DIR
-ExecStart=${PYTHON_VENV}/bin/uvicorn main:app --host 0.0.0.0 --port 8080 --log-level info
+WorkingDirectory=$INSTALL_DIR
+ExecStart=${INSTALL_DIR}/run.sh
 Restart=on-failure
 RestartSec=10
 
 # Environment
+Environment="PATH=${PYTHON_VENV}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 Environment="PYTHONUNBUFFERED=1"
 Environment="PYTHONDONTWRITEBYTECODE=1"
 
@@ -230,7 +231,7 @@ echo -e "${GREEN}Summary:${NC}"
 echo "  - Application installed to: $INSTALL_DIR"
 echo "  - Service user created: $SERVICE_USER"
 echo "  - Systemd service: $SERVICE_NAME.service"
-echo "  - Log file: $LOG_DIR/${SERVICE_NAME}.log"
+echo "  - Logs: journalctl -u $SERVICE_NAME"
 echo
 echo -e "${GREEN}Next steps:${NC}"
 echo "  1. Start the service:"
