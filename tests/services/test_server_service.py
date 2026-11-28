@@ -4,10 +4,9 @@ import pytest
 from tests.support.fakes import FakeRunner, make_sysfs
 from tests.support.fixtures import LOCAL_LIST_MULTI
 
-from errors import UsbipError
+from errors import UsbipError, ValidationError
 from services import server_service
 from services.executor import CommandResult
-from validators import ValidationError
 
 
 async def test_get_status_running(tmp_path: Path) -> None:

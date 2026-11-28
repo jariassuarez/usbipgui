@@ -1,8 +1,9 @@
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
-from errors import UsbipError
+from config import Settings
+from errors import UsbipError, ValidationError
 from validators import (
-    ValidationError,
     validate_busid,
     validate_host,
     validate_port,
@@ -45,7 +46,19 @@ def test_validate_host_accepts_valid(raw: str, expected: str) -> None:
 
 @pytest.mark.parametrize(
     "host",
-    ["", "   ", "-r", "--remote=1.2.3.4", "host name", "host\nname", "bad_host!", "host;id"],
+    [
+        "",
+        "   ",
+        "-r",
+        "--remote=1.2.3.4",
+        "host name",
+        "host\nname",
+        "bad_host!",
+        "host;id",
+        "fe80::1%eth0",
+        "fe80::1%eth0;evil",
+        "fe80::1%foo bar",
+    ],
 )
 def test_validate_host_rejects_invalid(host: str) -> None:
     with pytest.raises(ValidationError):
@@ -72,3 +85,11 @@ def test_validate_tcp_port_accepts_valid(tcp_port: int) -> None:
 def test_validate_tcp_port_rejects_out_of_range(tcp_port: int) -> None:
     with pytest.raises(ValidationError):
         validate_tcp_port(tcp_port)
+
+
+@pytest.mark.parametrize("bad_port", [0, -1, 65536])
+def test_settings_rejects_out_of_range_ports(bad_port: int) -> None:
+    with pytest.raises(PydanticValidationError):
+        Settings(port=bad_port)
+    with pytest.raises(PydanticValidationError):
+        Settings(usbip_port=bad_port)

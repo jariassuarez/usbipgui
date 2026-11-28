@@ -42,10 +42,7 @@ async def server_page(request: Request) -> HTMLResponse:
 @router.get("/client", response_class=HTMLResponse)
 async def client_page(request: Request) -> HTMLResponse:
     module_loaded = client_svc.is_module_loaded()
-    if module_loaded:
-        attached, ports_error = await try_usbip(client_svc.list_attached(), [])
-    else:
-        attached, ports_error = [], None
+    attached, ports_error = await try_usbip(client_svc.list_attached(), [])
     return templates.TemplateResponse(
         request=request,
         name="client/page.html",

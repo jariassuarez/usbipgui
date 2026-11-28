@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 import services.server_service as server_svc
 from errors import UsbipError
 from models.server import DaemonStatus, LocalDevice
-from validators import ValidationError
 
 
 def test_status_and_devices_endpoints_render_fragments(
@@ -91,10 +90,12 @@ def test_bind_and_unbind_render_safe_row_id_and_handle_validation_error(
     assert resp_unbind.status_code == 200
     assert 'id="device-row-1-2-4"' in resp_unbind.text
 
-    monkeypatch.setattr(server_svc, "bind", AsyncMock(side_effect=ValidationError("Invalid busid")))
+    # Exercise real server_svc.bind validation without mocking bind()
+    monkeypatch.undo()
+    monkeypatch.setattr(server_svc, "list_devices", AsyncMock(return_value=devices))
     resp_err = client.post("/server/devices/--bad/bind")
     assert resp_err.status_code == 200
-    assert "Invalid busid" in resp_err.text
+    assert "Invalid USB bus ID" in resp_err.text
 
     # Slash-containing path segments must not match a USB busid route
     resp_slash = client.post("/server/devices/foo/bar/bind")

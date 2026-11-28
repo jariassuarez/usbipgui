@@ -26,10 +26,13 @@ def test_parse_port_list_standard_with_and_without_prefix() -> None:
 
 def test_parse_port_list_degraded_unknown_host() -> None:
     ports = port_list.parse(PORT_LIST_DEGRADED)
-    assert len(ports) == 1
+    assert len(ports) == 2
     assert ports[0].port == 0
     assert ports[0].remote_host == "unknown"
     assert ports[0].remote_busid == "unknown"
+    assert ports[1].port == 1
+    assert ports[1].remote_host == "unknown"
+    assert ports[1].remote_busid == "unknown"
 
 
 def test_parse_port_list_ipv6_host() -> None:

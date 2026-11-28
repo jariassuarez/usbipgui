@@ -45,6 +45,10 @@ Port 00: <Port in Use> at Full Speed(12Mbps)
        KYE Systems Corp. : unknown product (0458:706e)
        8-1 -> unknown host, remote port and remote busid
            -> remote bus/dev 001/004
+Port 01: <Port in Use> at High Speed(480Mbps)
+       Logitech, Inc. : Unifying Receiver (046d:c52b)
+       -> unknown host, remote port and remote busid
+           -> remote bus/dev 001/005
 """
 
 PORT_LIST_IPV6 = """\

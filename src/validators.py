@@ -1,7 +1,7 @@
 import ipaddress
 import re
 
-from errors import UsbipError
+from errors import ValidationError
 
 BUSID_PATTERN = r"\d+-\d+(?:\.\d+)*"
 _BUSID_RE = re.compile(rf"^{BUSID_PATTERN}$")
@@ -9,10 +9,6 @@ _HOSTNAME_RE = re.compile(
     r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*"
     r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"
 )
-
-
-class ValidationError(UsbipError):
-    """Raised when an untrusted boundary input fails validation."""
 
 
 def is_valid_busid(busid: str) -> bool:
@@ -28,7 +24,7 @@ def validate_busid(busid: str) -> str:
 
 def validate_host(host: str) -> str:
     cleaned = host.strip()
-    if not cleaned or cleaned.startswith("-"):
+    if not cleaned or cleaned.startswith("-") or "%" in cleaned:
         raise ValidationError(f"Invalid remote host: {host!r}")
     try:
         ipaddress.ip_address(cleaned)

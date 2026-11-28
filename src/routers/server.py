@@ -4,7 +4,6 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 import services.server_service as svc
-from config import settings
 from models.server import DaemonStatus, LocalDevice
 from routers._helpers import try_usbip
 from templating import templates
@@ -63,7 +62,7 @@ async def get_status(request: Request) -> HTMLResponse:
 
 @router.post("/daemon/start", response_class=HTMLResponse)
 async def start_daemon(request: Request) -> HTMLResponse:
-    return await _mutate_daemon_and_render(request, svc.start(usbip_port=settings.usbip_port))
+    return await _mutate_daemon_and_render(request, svc.start())
 
 
 @router.post("/daemon/stop", response_class=HTMLResponse)

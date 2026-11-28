@@ -60,6 +60,12 @@ async def detach(port: int, *, runner: CommandRunner = run) -> None:
     )
 
 
-async def list_attached(*, runner: CommandRunner = run) -> list[AttachedPort]:
+async def list_attached(
+    *,
+    runner: CommandRunner = run,
+    sysfs_root: Path = sysfs.SYSFS_ROOT,
+) -> list[AttachedPort]:
+    if not is_module_loaded(sysfs_root=sysfs_root):
+        return []
     result = await run_checked(runner, ["usbip", "port"], "Failed to list attached ports")
     return port_list_parser.parse(result.stdout)

@@ -4,9 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import services.client_service as client_svc
-from errors import CommandTimeoutError, UsbipError
+from errors import CommandTimeoutError, UsbipError, ValidationError
 from main import app
-from validators import ValidationError
 
 
 def test_load_module_reads_actual_module_state(
@@ -25,9 +24,10 @@ def test_list_remote_empty_renders_empty_state_without_error_banner(
 ) -> None:
     monkeypatch.setattr(client_svc, "list_remote", AsyncMock(return_value=[]))
 
-    resp = client.get("/client/list", params={"host": "10.0.0.5"})
+    resp = client.get("/client/list", params={"host": "  10.0.0.5  "})
     assert resp.status_code == 200
     assert "No exportable devices found" in resp.text
+    assert ">10.0.0.5<" in resp.text
     assert "bg-red-900/40" not in resp.text
 
 
