@@ -81,19 +81,30 @@ echo "  ✓ User added to group"
 
 echo
 
-# Step 3: Install application
+# Step 3: Install application files (with rollback backup on failure)
 echo -e "${YELLOW}Step 3: Installing application files...${NC}"
 
+BACKUP_DIR="${INSTALL_DIR}.bak"
+rm -rf "$BACKUP_DIR"
 if [[ -d "$INSTALL_DIR" ]]; then
-    echo "  Cleaning existing installation..."
-    rm -rf "$INSTALL_DIR"
+    echo "  Backing up existing installation..."
+    mv "$INSTALL_DIR" "$BACKUP_DIR"
 fi
+
+rollback_install() {
+    echo -e "${RED}Installation failed; restoring previous installation if present...${NC}"
+    rm -rf "$INSTALL_DIR"
+    if [[ -d "$BACKUP_DIR" ]]; then
+        mv "$BACKUP_DIR" "$INSTALL_DIR"
+    fi
+}
+trap rollback_install ERR
 
 echo "  Creating installation directory..."
 mkdir -p "$INSTALL_DIR"
 
 echo "  Copying application files..."
-cp -r src requirements.txt run.sh "$INSTALL_DIR/"
+cp -r src requirements.txt run.sh README.md "$INSTALL_DIR/"
 
 echo "  ✓ Application files installed"
 
@@ -109,6 +120,9 @@ echo "  Installing Python dependencies..."
 # Use absolute path to the venv python
 "${PYTHON_VENV}/bin/pip" install --upgrade pip setuptools wheel > /dev/null
 "${PYTHON_VENV}/bin/pip" install -r "$INSTALL_DIR/requirements.txt" > /dev/null
+
+trap - ERR
+rm -rf "$BACKUP_DIR"
 
 echo "  ✓ Virtual environment set up"
 
@@ -247,10 +261,5 @@ echo "  4. Access the web interface:"
 echo "     ${YELLOW}http://localhost:8080${NC}"
 echo
 echo -e "${YELLOW}To uninstall:${NC}"
-echo "  ${YELLOW}sudo systemctl stop $SERVICE_NAME${NC}"
-echo "  ${YELLOW}sudo systemctl disable $SERVICE_NAME${NC}"
-echo "  ${YELLOW}sudo rm $SYSTEMD_FILE${NC}"
-echo "  ${YELLOW}sudo systemctl daemon-reload${NC}"
-echo "  ${YELLOW}sudo userdel $SERVICE_USER${NC}"
-echo "  ${YELLOW}sudo rm -rf $INSTALL_DIR${NC}"
+echo "  ${YELLOW}sudo ./uninstall.sh${NC}"
 echo

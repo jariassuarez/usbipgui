@@ -17,13 +17,10 @@ from parsers._common import HEX4
 #          8-1 -> unknown host, remote port and remote busid
 #              -> remote bus/dev 001/004
 _PATTERN = re.compile(
-    rf"Port (\d+): <Port in Use> at (.+?)\n"
-    rf"\s+(.+?)\s+\(({HEX4}):({HEX4})\)\s*\n"
-    r"(?:"
-    r"\s+(?:\S+\s+)?->\s+usbip://(?:\[([^\]]+)\]|([^:/]+)):\d+/(\S+)"
-    r"|"
-    r"\s+\S+\s+->\s+unknown host[^\n]*"
-    r")",
+    rf"Port (?P<port>\d+): <Port in Use> at (?P<speed>.+?)\n"
+    rf"\s+.+?\s+\((?P<vendor_id>{HEX4}):(?P<product_id>{HEX4})\)\s*\n"
+    r"\s+(?:\S+\s+)?->\s+"
+    r"(?:usbip://(?:\[(?P<ipv6>[^\]]+)\]|(?P<host>[^:/]+)):\d+/(?P<busid>\S+)|unknown host[^\n]*)",
     re.MULTILINE,
 )
 
@@ -31,16 +28,16 @@ _PATTERN = re.compile(
 def parse(output: str) -> list[AttachedPort]:
     ports: list[AttachedPort] = []
     for match in _PATTERN.finditer(output):
-        port, speed, _description, vendor_id, product_id, ipv6_host, host, busid = match.groups()
-        resolved_host = ipv6_host or host or "unknown"
+        resolved_host = match.group("ipv6") or match.group("host") or "unknown"
+        resolved_busid = match.group("busid") or "unknown"
         ports.append(
             AttachedPort(
-                port=int(port),
-                speed=speed.strip(),
-                vendor_id=vendor_id,
-                product_id=product_id,
+                port=int(match.group("port")),
+                speed=match.group("speed").strip(),
+                vendor_id=match.group("vendor_id"),
+                product_id=match.group("product_id"),
                 remote_host=resolved_host.strip(),
-                remote_busid=(busid or "unknown").strip(),
+                remote_busid=resolved_busid.strip(),
             )
         )
     return ports
