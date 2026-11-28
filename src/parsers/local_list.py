@@ -1,12 +1,13 @@
 import re
 
 from models.server import LocalDevice
+from parsers._common import BUSID, HEX4, split_description
 
 # Matches the two-line block per device in `usbip list --local` output:
 #  - busid 1-3 (0461:4e22)
 #    Primax Electronics, Ltd : Dell Mouse (0461:4e22)
 _PATTERN = re.compile(
-    r"^\s*-\s+busid\s+(\S+)\s+\((\w{4}):(\w{4})\)\s*\n\s+(.+)$",
+    rf"^\s*-\s+busid\s+({BUSID})\s+\(({HEX4}):({HEX4})\)\s*\n\s+(.+)$",
     re.MULTILINE,
 )
 
@@ -15,17 +16,14 @@ def parse(output: str) -> list[LocalDevice]:
     devices: list[LocalDevice] = []
     for match in _PATTERN.finditer(output):
         busid, vendor_id, product_id, description = match.groups()
-        # Strip trailing "(vid:pid)" that usbip appends to the description line
-        desc = re.sub(r"\s+\(\w{4}:\w{4}\)\s*$", "", description.strip())
-        vendor_name, _, product_name = desc.partition(" : ")
+        vendor_name, product_name = split_description(description)
         devices.append(
             LocalDevice(
                 busid=busid,
-                busid_safe=busid.replace(".", "-"),
                 vendor_id=vendor_id,
                 product_id=product_id,
-                vendor_name=vendor_name.strip() or "Unknown",
-                product_name=product_name.strip() or "Unknown",
+                vendor_name=vendor_name,
+                product_name=product_name,
             )
         )
     return devices
